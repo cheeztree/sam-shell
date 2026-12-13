@@ -70,6 +70,7 @@ export function SessionView({ sessionId, hostId, active, closed, viewMode, resum
         onClick: () => updateLayout({ sftpDock: d })
       })),
       { separator: true },
+      { label: 'File nascosti (Ctrl+Alt+H)', checked: layout.showHidden, onClick: () => updateLayout({ showHidden: !layout.showHidden }) },
       { label: 'Segui la cartella del terminale', checked: follow, onClick: () => setFollow((f) => !f) },
       { label: 'Barra di monitoraggio del server', checked: layout.monitorBar, onClick: () => updateLayout({ monitorBar: !layout.monitorBar }) },
       {
