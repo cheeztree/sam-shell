@@ -4,8 +4,13 @@ import { cleanIpcError } from '../../state/library'
 
 const SOURCE: Record<ImportCandidate['source'], { title: string; folder: string }> = {
   'ssh-config': { title: 'OpenSSH (~/.ssh/config)', folder: 'Importate/ssh config' },
-  putty: { title: 'PuTTY', folder: 'Importate/PuTTY' }
+  putty: { title: 'PuTTY', folder: 'Importate/PuTTY' },
+  winscp: { title: 'WinSCP', folder: 'Importate/WinSCP' },
+  mobaxterm: { title: 'MobaXterm', folder: 'Importate/MobaXterm' }
 }
+
+/** Sessions with the same user, host and port are imported once. */
+const endpoint = (c: ImportCandidate): string => `${c.username}@${c.host.toLowerCase()}:${c.port}`
 
 const authLabel = (c: ImportCandidate): string =>
   c.auth.type === 'key' ? `chiave ${c.auth.privateKeyPath.split(/[\\/]/).pop()}` : c.auth.type === 'agent' ? 'agent' : 'password'
@@ -20,7 +25,10 @@ export function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone:
     window.workbench.invoke('import:scan').then(
       (found) => {
         setItems(found)
-        setPicked(new Set(found.map((c, i) => (c.exists ? -1 : i)).filter((i) => i >= 0)))
+        // The same server saved in more than one program: only the first is ticked.
+        const first = new Map<string, number>()
+        found.forEach((c, i) => first.has(endpoint(c)) || first.set(endpoint(c), i))
+        setPicked(new Set(found.map((c, i) => (c.exists || first.get(endpoint(c)) !== i ? -1 : i)).filter((i) => i >= 0)))
       },
       (err) => setError(cleanIpcError(err))
     )
@@ -39,14 +47,14 @@ export function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone:
     setBusy(true)
     try {
       const chosen = items.filter((_, i) => picked.has(i))
-      onDone(await window.workbench.invoke('import:apply', chosen), chosen.length)
+      onDone(await window.workbench.invoke('import:apply', chosen), new Set(chosen.map(endpoint)).size)
     } catch (err) {
       setError(cleanIpcError(err))
       setBusy(false)
     }
   }
 
-  const groups = (['ssh-config', 'putty'] as const).map((src) => ({
+  const groups = (['ssh-config', 'putty', 'winscp', 'mobaxterm'] as const).map((src) => ({
     src,
     rows: (items ?? []).map((c, i) => ({ c, i })).filter((x) => x.c.source === src)
   }))
@@ -55,8 +63,8 @@ export function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone:
     <div className="modal-backdrop" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
       <div className="modal import-dialog">
         <h2>Importa sessioni</h2>
-        {!items && !error && <p className="dim">Ricerca in ~/.ssh/config e nelle sessioni di PuTTY…</p>}
-        {items && items.length === 0 && <p>Non ho trovato sessioni da importare: né ~/.ssh/config né sessioni SSH di PuTTY.</p>}
+        {!items && !error && <p className="dim">Ricerca in ~/.ssh/config, PuTTY, WinSCP e MobaXterm…</p>}
+        {items && items.length === 0 && <p>Non ho trovato sessioni da importare: né in ~/.ssh/config né tra le sessioni SSH di PuTTY, WinSCP e MobaXterm.</p>}
         {groups
           .filter((g) => g.rows.length)
           .map((g) => (
@@ -68,7 +76,7 @@ export function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone:
               {g.rows.map(({ c, i }) => (
                 <label key={i} className={`check import-row ${c.exists ? 'dim' : ''}`} title={c.exists ? 'Esiste già una sessione con questo utente, host e porta' : undefined}>
                   <input type="checkbox" checked={picked.has(i)} disabled={c.exists} onChange={() => toggle(i)} />
-                  <span className="import-name">{c.name}</span>
+                  <span className="import-name">{c.folder ? `${c.folder}/${c.name}` : c.name}</span>
                   <span className="dim import-meta">
                     {c.username ? `${c.username}@` : ''}
                     {c.host}

@@ -34,7 +34,7 @@
 | 🚚 **Transfer queue** | Parallel transfers on dedicated connections, pause and resume from the exact byte, automatic retries, folders downloaded compressed on the fly (tar.gz), a progress card that pops up while you work |
 | 📂 **Panel that follows the terminal** | `cd` in the shell and the SFTP panel follows you (OSC 7) |
 | 📊 **Monitoring bar** | Server CPU, memory, network, uptime, users and disks, like MobaXterm, plus the keystroke echo time to spot a slow network |
-| 🔐 **Sessions and master password** | Session folders, encrypted passwords (scrypt + AES-256-GCM), import from `~/.ssh/config` and PuTTY, export/import to another PC |
+| 🔐 **Sessions and master password** | Session folders, encrypted passwords (scrypt + AES-256-GCM), import from `~/.ssh/config`, PuTTY, WinSCP and MobaXterm, export/import to another PC |
 | 🛡️ **Secure by default** | Host key verification (TOFU) that blocks on changes, isolated UI (sandbox, contextIsolation), no secrets in clear text on disk |
 | 🌐 **SSH tunnels** | Local (-L), remote (-R) and dynamic SOCKS, with automatic reconnection |
 | 🧩 **And more** | Recordable macros, X11 forwarding, tmux to keep sessions alive, folder sync, restore the previous session, light/dark theme, drag-to-dock layout |
@@ -305,8 +305,10 @@ stop watching the file.
   Del delete, Ins new session, context menu to duplicate and to create/rename/delete folders. Drag sessions and folders
   to reorganize them.
 - "Importa / Esporta…" (import / export) button at the bottom of the sidebar:
-  - "Importa da ~/.ssh/config o PuTTY": reads `~/.ssh/config` (with `Include`, `Host *` and patterns like OpenSSH) and
-    PuTTY's SSH sessions from the registry. Sessions already present (same user, host and port) are skipped.
+  - "Importa da SSH config, PuTTY, WinSCP, MobaXterm": reads `~/.ssh/config` (with `Include`, `Host *` and patterns like
+    OpenSSH), PuTTY's SSH sessions from the registry, WinSCP's SFTP/SCP sites (registry, or `WinSCP.ini`) and
+    MobaXterm's SSH/SFTP sessions (`MobaXterm.ini`). WinSCP and MobaXterm subfolders are kept. Passwords are not
+    imported. Sessions already present (same user, host and port) are skipped.
   - "Esporta server e impostazioni" (export servers and settings): a JSON file with servers and folders and, if you want,
     tunnels, macros, bookmarks, settings and the fingerprints of already verified servers. Saved passwords are included
     only if you ask, encrypted (scrypt + AES-256-GCM) with a password chosen for that file, not with the master password.

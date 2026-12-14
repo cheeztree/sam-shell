@@ -24,7 +24,7 @@ import { RemoteFs } from './fs/RemoteFs'
 import { localPath } from './fs/paths'
 import { Vault } from './storage/Vault'
 import { SessionLibrary } from './sessions/SessionLibrary'
-import { scanPutty, scanSshConfig } from './sessions/importers'
+import { scanMobaXterm, scanPutty, scanSshConfig, scanWinScp } from './sessions/importers'
 import { EditorService } from './editor/EditorService'
 import { MacroStore } from './sessions/MacroStore'
 import { TunnelService } from './tunnels/TunnelService'
@@ -404,7 +404,10 @@ handle('saved:connect', async (id, tmuxName) => {
   void library.touch(id)
   return { sessionId, title: name, ...(opts.tmux ? { tmux: opts.tmux } : {}) }
 })
-handle('import:scan', async () => library.markExisting([...(await scanSshConfig()), ...(await scanPutty())]))
+handle('import:scan', async () => {
+  const found = await Promise.all([scanSshConfig(), scanPutty(), scanWinScp(), scanMobaXterm()])
+  return library.markExisting(found.flat())
+})
 handle('import:apply', (items) => library.importSessions(items))
 handle('edit:open', (sessionId, remotePath) => editor.open(sessionId, remotePath))
 handle('edit:openLocal', (path) => launchEditor(path))

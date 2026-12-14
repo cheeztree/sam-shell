@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Vault, VaultLockedError, type KeyProtector } from '../src/main/storage/Vault'
 import { SessionLibrary, normalizeFolder } from '../src/main/sessions/SessionLibrary'
-import { parsePuttyReg, parseSshConfig, type SshConfigEnv } from '../src/main/sessions/importers'
+import { parseMobaIni, parsePuttyReg, parseSshConfig, parseWinScpIni, parseWinScpReg, type SshConfigEnv } from '../src/main/sessions/importers'
 import type { SavedSessionInput } from '../src/shared/ipc'
 
 const FAST = { N: 1024, r: 8, p: 1 }
@@ -297,6 +297,59 @@ describe('importers', () => {
     expect(out).toEqual([
       { source: 'putty', name: 'prod web', host: 'web.example.com', port: 2222, username: 'deploy', auth: { type: 'key', privateKeyPath: 'C:\\keys\\web.ppk' } },
       { source: 'putty', name: 'db', host: '10.0.0.9', port: 22, username: 'root', auth: { type: 'password' } }
+    ])
+  })
+
+  it('reads WinSCP sites from the registry and from the ini, only SSH ones', () => {
+    const key = 'HKEY_CURRENT_USER\\Software\\Martin Prikryl\\WinSCP 2\\Sessions\\'
+    const reg = [
+      `${key}Default%20Settings`,
+      '    HostName    REG_SZ    ignored',
+      '',
+      `${key}Clienti/Rossi%20web`,
+      '    HostName    REG_SZ    web.example.com',
+      '    UserName    REG_SZ    deploy',
+      '    PortNumber    REG_DWORD    0x8ae',
+      '    PublicKeyFile    REG_SZ    C:%5Ckeys%5Cweb.ppk',
+      '',
+      `${key}ftp`,
+      '    HostName    REG_SZ    ftp.example.com',
+      '    FSProtocol    REG_DWORD    0x5'
+    ].join('\r\n')
+    const expected = [
+      { source: 'winscp', name: 'Rossi web', folder: 'Clienti', host: 'web.example.com', port: 2222, username: 'deploy', auth: { type: 'key', privateKeyPath: 'C:\\keys\\web.ppk' } }
+    ]
+    expect(parseWinScpReg(reg)).toEqual(expected)
+    const ini = [
+      '[Sessions\\Clienti/Rossi%20web]',
+      'HostName=web.example.com',
+      'UserName=deploy',
+      'PortNumber=2222',
+      'PublicKeyFile=C:%5Ckeys%5Cweb.ppk',
+      '[Configuration]',
+      'HostName=ignored'
+    ].join('\r\n')
+    expect(parseWinScpIni(ini)).toEqual(expected)
+  })
+
+  it('reads MobaXterm SSH sessions with folders and keys', () => {
+    const ssh = (host: string, user: string, key = ''): string =>
+      `#109#0%${host}%22%${user}%%-1%-1%%%%%0%-1%0%${key}%%-1%-1%0#MobaFont%10#0# #-1`
+    const ini = [
+      '[Bookmarks]',
+      'SubRep=',
+      'ImgNum=42',
+      `DB=${ssh('10.0.0.9', 'root')}`,
+      'Desktop=#91#4%10.0.0.10%3389%admin%0#MobaFont#0# #-1',
+      '[Bookmarks_1]',
+      'SubRep=Clienti\\Rossi',
+      `web=${ssh('web.example.com', '<default>', '_ProfileDir_\\.ssh\\web.ppk')}`,
+      '[Misc]',
+      `no=${ssh('ignored', 'x')}`
+    ].join('\r\n')
+    expect(parseMobaIni(ini, { home: 'C:\\Users\\me', drive: 'C:' })).toEqual([
+      { source: 'mobaxterm', name: 'DB', folder: '', host: '10.0.0.9', port: 22, username: 'root', auth: { type: 'password' } },
+      { source: 'mobaxterm', name: 'web', folder: 'Clienti/Rossi', host: 'web.example.com', port: 22, username: '', auth: { type: 'key', privateKeyPath: 'C:\\Users\\me\\.ssh\\web.ppk' } }
     ])
   })
 })

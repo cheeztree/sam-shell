@@ -32,6 +32,13 @@ function withParents(folder: string): string[] {
 const sameEndpoint = (a: { host: string; port: number; username: string }, b: { host: string; port: number; username: string }): boolean =>
   a.host.toLowerCase() === b.host.toLowerCase() && a.port === b.port && a.username === b.username
 
+const IMPORT_FOLDERS: Record<ImportCandidate['source'], string> = {
+  'ssh-config': 'Importate/ssh config',
+  putty: 'Importate/PuTTY',
+  winscp: 'Importate/WinSCP',
+  mobaxterm: 'Importate/MobaXterm'
+}
+
 /** Auth methods whose secret can be stored (password, or the passphrase of a key). */
 const takesSecret = (auth: SavedSession['auth']): boolean => auth.type === 'password' || auth.type === 'key'
 
@@ -205,10 +212,10 @@ export class SessionLibrary {
     const d = await this.load()
     for (const c of items) {
       if (d.sessions.some((s) => sameEndpoint(s, c))) continue
-      const folder = c.source === 'putty' ? 'Importate/PuTTY' : 'Importate/ssh config'
+      const folder = [IMPORT_FOLDERS[c.source], c.folder].filter(Boolean).join('/')
       const clean = validate({ name: c.name, folder, host: c.host, port: c.port, username: c.username, auth: c.auth })
       d.sessions.push({ ...clean, id: randomUUID() })
-      this.addFolder(d, folder)
+      this.addFolder(d, clean.folder)
     }
     await this.persist()
     return this.list()

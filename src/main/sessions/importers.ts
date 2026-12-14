@@ -170,24 +170,25 @@ export async function scanSshConfig(env = nodeSshConfigEnv()): Promise<Candidate
 
 const PUTTY_KEY = 'HKCU\\Software\\SimonTatham\\PuTTY\\Sessions'
 
-/** PuTTY stores session names %XX-encoded. */
-function puttyName(enc: string): string {
+/** PuTTY and WinSCP store names (and WinSCP also values) %XX-encoded. */
+function unescapeName(enc: string): string {
   try {
-    return decodeURIComponent(enc)
+    // WinSCP marks UTF-8 text with an encoded BOM.
+    return decodeURIComponent(enc).replace(/^\uFEFF/, '')
   } catch {
     return enc
   }
 }
 
-/** Parse the output of `reg query <PUTTY_KEY> /s`. */
-export function parsePuttyReg(output: string): Candidate[] {
+/** Sessions (name → lowercase value name → value) in the output of `reg query <key>\Sessions /s`. */
+function parseRegSessions(output: string): Map<string, Map<string, string>> {
   const sessions = new Map<string, Map<string, string>>()
   let cur: Map<string, string> | null = null
   for (const line of output.split(/\r?\n/)) {
     if (/^HKEY_/i.test(line)) {
       const i = line.toLowerCase().indexOf('\\sessions\\')
       cur = i >= 0 ? new Map() : null
-      if (cur) sessions.set(puttyName(line.slice(i + '\\sessions\\'.length).trim()), cur)
+      if (cur) sessions.set(unescapeName(line.slice(i + '\\sessions\\'.length).trim()), cur)
       continue
     }
     const m = /^\s+(\S+)\s+(REG_\w+)\s*(.*)$/.exec(line)
@@ -195,6 +196,20 @@ export function parsePuttyReg(output: string): Candidate[] {
     const [, name, type, value] = m
     cur.set(name.toLowerCase(), type === 'REG_DWORD' ? String(parseInt(value, 16)) : value.trim())
   }
+  return sessions
+}
+
+/** Output of `reg query`, or '' if the key doesn't exist (program never used) or not on Windows. */
+function regQuery(args: string[]): Promise<string> {
+  if (process.platform !== 'win32') return Promise.resolve('')
+  return new Promise((resolve) => {
+    execFile('reg', ['query', ...args], { windowsHide: true, maxBuffer: 8 * 1024 * 1024 }, (err, stdout) => resolve(err ? '' : stdout))
+  })
+}
+
+/** Parse the output of `reg query <PUTTY_KEY> /s`. */
+export function parsePuttyReg(output: string): Candidate[] {
+  const sessions = parseRegSessions(output)
 
   const out: Candidate[] = []
   for (const [name, v] of sessions) {
@@ -217,12 +232,163 @@ export function parsePuttyReg(output: string): Candidate[] {
   return out
 }
 
-export function scanPutty(): Promise<Candidate[]> {
-  if (process.platform !== 'win32') return Promise.resolve([])
-  return new Promise((resolve) => {
-    execFile('reg', ['query', PUTTY_KEY, '/s'], { windowsHide: true, maxBuffer: 8 * 1024 * 1024 }, (err, stdout) => {
-      // exit code 1 = key not found (PuTTY never used)
-      resolve(err ? [] : parsePuttyReg(stdout))
+export async function scanPutty(): Promise<Candidate[]> {
+  return parsePuttyReg(await regQuery([PUTTY_KEY, '/s']))
+}
+
+// ---------------------------------------------------------------------------
+// WinSCP (registry, or WinSCP.ini for portable installations)
+// ---------------------------------------------------------------------------
+
+const WINSCP_KEY = 'HKCU\\Software\\Martin Prikryl\\WinSCP 2\\Sessions'
+
+/** FSProtocol: 0 = SCP, 1 and 2 = SFTP; the rest (FTP, WebDAV, S3) isn't SSH. */
+const WINSCP_SSH = ['0', '1', '2']
+
+function winscpCandidates(sessions: Map<string, Map<string, string>>): Candidate[] {
+  const out: Candidate[] = []
+  for (const [fullName, v] of sessions) {
+    if (fullName === 'Default Settings' || v.get('isworkspace') === '1') continue
+    if (!WINSCP_SSH.includes(v.get('fsprotocol') || '1')) continue
+    const host = unescapeName(v.get('hostname') ?? '')
+    if (!host) continue
+    // "Folder/Sub/Name"
+    const parts = fullName.split('/')
+    const name = parts.pop()!
+    const keyFile = unescapeName(v.get('publickeyfile') ?? '')
+    const auth: SavedAuth = keyFile ? { type: 'key', privateKeyPath: keyFile } : { type: 'password' }
+    out.push({
+      source: 'winscp',
+      name,
+      folder: parts.join('/'),
+      host,
+      port: Number(v.get('portnumber')) || 22,
+      username: unescapeName(v.get('username') ?? ''),
+      auth
     })
-  })
+  }
+  return out
+}
+
+export const parseWinScpReg = (output: string): Candidate[] => winscpCandidates(parseRegSessions(output))
+
+function parseIni(text: string): [string, [string, string][]][] {
+  const sections: [string, [string, string][]][] = []
+  for (const line of text.split(/\r?\n/)) {
+    const head = /^\[(.*)\]\s*$/.exec(line)
+    if (head) sections.push([head[1], []])
+    else {
+      const eq = line.indexOf('=')
+      if (eq > 0) sections.at(-1)?.[1].push([line.slice(0, eq), line.slice(eq + 1)])
+    }
+  }
+  return sections
+}
+
+export function parseWinScpIni(text: string): Candidate[] {
+  const sessions = new Map<string, Map<string, string>>()
+  for (const [section, values] of parseIni(text)) {
+    if (!section.startsWith('Sessions\\')) continue
+    sessions.set(unescapeName(section.slice('Sessions\\'.length)), new Map(values.map(([k, v]) => [k.toLowerCase(), v])))
+  }
+  return winscpCandidates(sessions)
+}
+
+/** Ini files are UTF-8 or, in older programs such as MobaXterm, the Windows ANSI code page. */
+async function readIni(path: string): Promise<string | null> {
+  const data = await fs.readFile(path).catch(() => null)
+  if (!data) return null
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(data)
+  } catch {
+    return new TextDecoder('windows-1252').decode(data)
+  }
+}
+
+export async function scanWinScp(): Promise<Candidate[]> {
+  const found = parseWinScpReg(await regQuery([WINSCP_KEY, '/s']))
+  if (found.length) return found
+  const dirs = [process.env.APPDATA, ...[process.env['ProgramFiles(x86)'], process.env.ProgramFiles].map((d) => d && join(d, 'WinSCP'))]
+  for (const dir of dirs) {
+    if (!dir) continue
+    const text = await readIni(join(dir, 'WinSCP.ini'))
+    if (text !== null) return parseWinScpIni(text)
+  }
+  return []
+}
+
+// ---------------------------------------------------------------------------
+// MobaXterm (MobaXterm.ini)
+// ---------------------------------------------------------------------------
+
+const MOBA_KEY = 'HKCU\\Software\\Mobatek\\MobaXterm'
+
+/** Session types (first field) that are SSH: 0 = SSH, 7 = SFTP. */
+const MOBA_SSH = ['0', '7']
+
+/** MobaXterm writes the characters that have a meaning in its ini as words. */
+const mobaUnescape = (s: string): string =>
+  s
+    .replace(/__PIPE__/g, '|')
+    .replace(/__PERCENT__/g, '%')
+    .replace(/__DBLQUO__/g, '"')
+    .replace(/__PTVIRG__/g, ';')
+    .replace(/__DIEZE__/g, '#')
+
+export interface MobaEnv {
+  home: string
+  /** Drive MobaXterm runs from, e.g. "C:". */
+  drive: string
+}
+
+/**
+ * [Bookmarks], [Bookmarks_1]… are one folder each (SubRep). A session is
+ * "Name=#icon#type%host%port%user%…%privateKey(15th field)%…#terminal settings#…".
+ */
+export function parseMobaIni(text: string, env: MobaEnv): Candidate[] {
+  const expand = (p: string): string =>
+    p
+      .replace(/_ProfileDir_/g, () => env.home)
+      .replace(/_MyDocuments_/g, () => join(env.home, 'Documents'))
+      .replace(/_DesktopDir_/g, () => join(env.home, 'Desktop'))
+      .replace(/_CurrentDrive_:?/g, () => env.drive)
+
+  const out: Candidate[] = []
+  for (const [section, values] of parseIni(text)) {
+    if (!/^Bookmarks(_\d+)?$/.test(section)) continue
+    const folder = mobaUnescape(values.find(([k]) => k === 'SubRep')?.[1] ?? '').replace(/\\/g, '/')
+    for (const [name, value] of values) {
+      const m = /^\s*#\d+#([^#]*)/.exec(value)
+      if (!m) continue
+      const [type, host = '', port, user = '', ...rest] = m[1].split('%')
+      if (!MOBA_SSH.includes(type) || !host) continue
+      // SFTP sessions have a different layout after the user name: only SSH ones give the key.
+      const keyFile = type === '0' ? expand(mobaUnescape(rest[10] ?? '')) : ''
+      const auth: SavedAuth = keyFile ? { type: 'key', privateKeyPath: keyFile } : { type: 'password' }
+      out.push({
+        source: 'mobaxterm',
+        name: mobaUnescape(name),
+        folder,
+        host: mobaUnescape(host),
+        port: Number(port) || 22,
+        // "<default>" = no user name in the session.
+        username: user === '<default>' ? '' : mobaUnescape(user),
+        auth
+      })
+    }
+  }
+  return out
+}
+
+export async function scanMobaXterm(): Promise<Candidate[]> {
+  // The registry remembers the ini in use, also for the portable edition.
+  const last = /LastIniPath\s+REG_SZ\s+(.+)/.exec(await regQuery([MOBA_KEY, '/v', 'LastIniPath']))?.[1].trim()
+  const home = homedir()
+  const paths = [last, process.env.APPDATA && join(process.env.APPDATA, 'MobaXterm', 'MobaXterm.ini'), join(home, 'Documents', 'MobaXterm', 'MobaXterm.ini')]
+  for (const path of paths) {
+    if (!path) continue
+    const text = await readIni(path)
+    if (text !== null) return parseMobaIni(text, { home, drive: /^[a-z]:/i.exec(path)?.[0] ?? 'C:' })
+  }
+  return []
 }

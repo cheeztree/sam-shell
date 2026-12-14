@@ -362,8 +362,10 @@ export interface VaultStatus {
 }
 
 export interface ImportCandidate {
-  source: 'ssh-config' | 'putty'
+  source: 'ssh-config' | 'putty' | 'winscp' | 'mobaxterm'
   name: string
+  /** Subfolder the session had in the source program ('/' separators). */
+  folder?: string
   host: string
   port: number
   username: string

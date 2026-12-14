@@ -138,7 +138,7 @@ export function Sidebar({ onConnect, onQuickConnect, header }: Props): React.JSX
   }
 
   const transferItems = (): MenuItem[] => [
-    { label: 'Importa da ~/.ssh/config o PuTTY…', onClick: () => setDialog({ kind: 'import' }) },
+    { label: 'Importa da SSH config, PuTTY, WinSCP, MobaXterm…', onClick: () => setDialog({ kind: 'import' }) },
     { separator: true },
     { label: 'Esporta server e impostazioni…', onClick: () => setDialog({ kind: 'export' }) },
     { label: 'Importa da un file esportato…', onClick: () => setDialog({ kind: 'import-backup' }) }
@@ -348,7 +348,7 @@ export function Sidebar({ onConnect, onQuickConnect, header }: Props): React.JSX
           <div className="sb-empty">
             Nessuna sessione salvata.
             <br />
-            Creane una o importale da OpenSSH / PuTTY.
+            Creane una o importale da OpenSSH, PuTTY, WinSCP o MobaXterm.
           </div>
         )}
         {query && !rows.length && <div className="sb-empty">Nessuna sessione trovata</div>}
