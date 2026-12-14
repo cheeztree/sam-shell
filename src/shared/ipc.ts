@@ -46,7 +46,8 @@ export interface HostKeyInfo {
 export type PromptRequest =
   | { id: string; kind: 'hostkey-new'; key: HostKeyInfo }
   | { id: string; kind: 'hostkey-changed'; key: HostKeyInfo; knownFingerprint: string; knownKeyType: string }
-  | { id: string; kind: 'password'; host: string; username: string }
+  /** canSave: the answer can ask to keep the password with the saved session. */
+  | { id: string; kind: 'password'; host: string; username: string; canSave?: boolean }
   | { id: string; kind: 'passphrase'; keyPath: string }
   | {
       id: string
@@ -55,6 +56,7 @@ export type PromptRequest =
       name: string
       instructions: string
       prompts: { prompt: string; echo: boolean }[]
+      canSave?: boolean
     }
   | {
       id: string
@@ -90,8 +92,8 @@ export type ConflictChoice = 'overwrite' | 'skip' | 'rename' | 'newer'
 export type PromptAnswer =
   | null
   | { kind: 'confirm'; accept: boolean }
-  | { kind: 'text'; value: string }
-  | { kind: 'responses'; values: string[] }
+  | { kind: 'text'; value: string; save?: boolean }
+  | { kind: 'responses'; values: string[]; save?: boolean }
   | { kind: 'conflict'; action: ConflictChoice; applyToAll: boolean }
 
 /** Which file system a path belongs to. */

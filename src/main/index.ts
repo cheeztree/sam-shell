@@ -400,7 +400,7 @@ handle('saved:folder', (op) => library.folder(op))
 handle('saved:connect', async (id, tmuxName) => {
   await vaultReady
   const { opts, name } = await library.connectOptions(id, tmuxName)
-  const sessionId = await sessions.connect(opts)
+  const sessionId = await sessions.connect(opts, opts.auth.type === 'password' ? (password) => library.setPassword(id, password) : undefined)
   void library.touch(id)
   return { sessionId, title: name, ...(opts.tmux ? { tmux: opts.tmux } : {}) }
 })

@@ -33,18 +33,27 @@ export class SessionManager {
     private readonly prompt: Prompter
   ) {}
 
-  async connect(opts: ConnectOptions): Promise<SessionId> {
+  /** savePassword: keeps a password typed at the prompt, called only if the login succeeds and the user asked. */
+  async connect(opts: ConnectOptions, savePassword?: (password: string) => Promise<void>): Promise<SessionId> {
     const sessionId = randomUUID()
     // Remember what the user typed (memory only, never on disk) so the transfer pool can open
     // more connections without asking again. One-time codes (keyboard-interactive) are not kept.
     const secrets: { password?: string; passphrase?: string } = {}
+    let toSave: string | undefined
     const recording: Prompter = async (req) => {
-      const a = await this.prompt(req)
+      // The password prompt, or the same question asked through keyboard-interactive (not an OTP).
+      const asksPassword =
+        req.kind === 'password' || (req.kind === 'keyboard-interactive' && req.prompts.length === 1 && !req.prompts[0].echo && /password/i.test(req.prompts[0].prompt))
+      const canSave = !!savePassword && asksPassword
+      const a = await this.prompt(canSave ? { ...req, canSave } : req)
+      if (canSave) toSave = a?.kind === 'text' && a.save ? a.value : a?.kind === 'responses' && a.save ? a.values[0] : undefined
       if (a?.kind === 'text' && req.kind === 'password') secrets.password = a.value
       if (a?.kind === 'text' && req.kind === 'passphrase') secrets.passphrase = a.value
       return a
     }
     const conn = await SshConnection.connect(opts, { knownHosts: this.knownHosts, prompt: recording })
+    // A failure to store it must not drop a connection that works.
+    if (toSave) await savePassword?.(toSave).catch((e) => console.warn('savePassword:', e))
     const pool = new SftpPool(conn, this.dedicatedOpener(opts, secrets))
     this.sessions.set(sessionId, {
       conn,

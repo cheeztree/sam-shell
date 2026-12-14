@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ConflictChoice, PromptAnswer, PromptRequest } from '@shared/ipc'
 import { formatDate, formatSize } from '../lib/format'
+import { ensureVault } from './sessions/VaultDialogs'
 
 /** Shows prompts coming from the main process one at a time (host keys, passwords, 2FA). */
 export function PromptHost(): React.JSX.Element | null {
@@ -22,6 +23,8 @@ export function PromptHost(): React.JSX.Element | null {
 function PromptDialog({ req, onAnswer }: { req: PromptRequest; onAnswer: (a: PromptAnswer) => void }): React.JSX.Element {
   const [values, setValues] = useState<string[]>(() => (req.kind === 'keyboard-interactive' ? req.prompts.map(() => '') : ['']))
   const set = (i: number, v: string): void => setValues((vs) => vs.map((x, j) => (j === i ? v : x)))
+  const [save, setSave] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   const onKey = (e: React.KeyboardEvent): void => {
     if (e.key === 'Escape') onAnswer(null)
@@ -124,13 +127,24 @@ function PromptDialog({ req, onAnswer }: { req: PromptRequest; onAnswer: (a: Pro
       ? req.prompts
       : [{ prompt: req.kind === 'password' ? 'Password' : req.keyPath, echo: false }]
 
+  const canSave = (req.kind === 'password' || req.kind === 'keyboard-interactive') && !!req.canSave
+
+  const submit = async (): Promise<void> => {
+    const keep = canSave && save
+    if (keep && !(await ensureVault('Per salvare la password della sessione serve la master password.'))) {
+      setError('Per salvare la password serve la master password. Togli la spunta per connetterti senza salvarla.')
+      return
+    }
+    onAnswer(req.kind === 'keyboard-interactive' ? { kind: 'responses', values, save: keep } : { kind: 'text', value: values[0], save: keep })
+  }
+
   return (
     <div className="modal-backdrop" onKeyDown={onKey}>
       <form
         className="modal"
         onSubmit={(e) => {
           e.preventDefault()
-          onAnswer(req.kind === 'keyboard-interactive' ? { kind: 'responses', values } : { kind: 'text', value: values[0] })
+          void submit()
         }}
       >
         <h2>{title}</h2>
@@ -147,6 +161,13 @@ function PromptDialog({ req, onAnswer }: { req: PromptRequest; onAnswer: (a: Pro
             />
           </label>
         ))}
+        {canSave && (
+          <label className="check">
+            <input type="checkbox" checked={save} onChange={(e) => setSave(e.target.checked)} />
+            Salva la password
+          </label>
+        )}
+        {error && <div className="error">{error}</div>}
         <div className="actions">
           <button type="button" onClick={() => onAnswer(null)}>
             Annulla

@@ -153,6 +153,11 @@ export class SessionLibrary {
     return { opts: { host: s.host, port: s.port, username: s.username, auth, keepaliveInterval: s.keepaliveInterval, ...(s.x11 ? { x11: s.x11 } : {}), ...(s.tmux ? { tmux: isValidTmuxName(tmuxName) ? tmuxName : tmuxNameFor(id) } : {}) }, name: s.name }
   }
 
+  /** Password typed when connecting, to keep with the session (the vault must be unlocked). */
+  async setPassword(id: string, password: string): Promise<void> {
+    if ((await this.get(id)).auth.type === 'password') await this.vault.set(id, password)
+  }
+
   async touch(id: string): Promise<void> {
     const d = await this.load()
     const s = d.sessions.find((x) => x.id === id)

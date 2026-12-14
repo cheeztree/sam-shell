@@ -318,6 +318,8 @@ stop watching the file.
     Nothing is overwritten or deleted: a server with the same name, host, port and user isn't duplicated, the
     fingerprint of an already known server stays as it was, the file's settings are used only if you tick them. To
     import passwords you need the file's password and a master password set (and unlocked) on this PC.
+- When a saved session asks for its password, **Salva la password** keeps it with the session, only if the login
+  succeeds.
 - Passwords and passphrases are only saved encrypted with the master password (AES-256-GCM, key derived with scrypt) in
   `data\vault.json`. `data\sessions.json` contains no secrets. Secrets stay in the main process: the UI never receives
   them.

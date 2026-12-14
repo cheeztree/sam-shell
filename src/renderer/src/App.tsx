@@ -32,7 +32,7 @@ import {
   unlockAtStartup,
   VaultHost,
 } from "./components/sessions/VaultDialogs";
-import { cleanIpcError, getLibrary, loadLibrary } from "./state/library";
+import { refreshVault, cleanIpcError, getLibrary, loadLibrary } from "./state/library";
 import { loadSettings, updateLayout, useSettings } from "./state/settings";
 
 interface Tab {
@@ -216,6 +216,7 @@ export function App(): React.JSX.Element {
     }
     try {
       const r = await window.workbench.invoke("saved:connect", savedId, tmux);
+      void refreshVault(); // the password may just have been saved
       const hostId = await window.workbench.invoke("ssh:hostId", r.sessionId);
       patchTab(key, {
         sessionId: r.sessionId,
