@@ -21,6 +21,9 @@ npm run dist                              # release\SamShell-<version>-portable.
 node scripts/test-sshd.mts 2222           # manual test server, user tester / secret
 ```
 
+Electron 45 has no `postinstall`, so `npm ci` leaves no binary and `electron-vite` fails with `Error: Electron uninstall`;
+`predev` runs `install-electron` for that.
+
 There is no linter or formatter. Before finishing: `npm run typecheck` and `npm test`.
 
 ## Layout
