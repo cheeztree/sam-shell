@@ -9,6 +9,30 @@ const SOURCE: Record<ImportCandidate['source'], { title: string; folder: string 
   mobaxterm: { title: 'MobaXterm', folder: 'Importate/MobaXterm' }
 }
 
+/** How to get the sessions out of a program on another PC (menu names are the programs' own). */
+const EXPORT_HELP: { source: ImportCandidate['source']; program: string; steps: string[]; note: string }[] = [
+  {
+    source: 'mobaxterm',
+    program: 'MobaXterm',
+    steps: [
+      'Apri la scheda "Sessions" nella barra a sinistra.',
+      'Clic destro su "User sessions" → "Export all sessions to file".',
+      'Salva il file .mxtsessions e caricalo qui sotto.'
+    ],
+    note: 'Puoi anche esportare una sola cartella, con il clic destro sulla cartella.'
+  },
+  {
+    source: 'winscp',
+    program: 'WinSCP',
+    steps: [
+      'Apri la finestra di accesso (Login).',
+      'Premi "Tools" (Strumenti) → "Export/Backup configuration".',
+      'Salva il file .ini e caricalo qui sotto.'
+    ],
+    note: 'Il file può contenere le password salvate: cancellalo dopo l\'importazione.'
+  }
+]
+
 /** Sessions with the same user, host and port are imported once. */
 const endpoint = (c: ImportCandidate): string => `${c.username}@${c.host.toLowerCase()}:${c.port}`
 
@@ -20,6 +44,7 @@ export function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone:
   const [picked, setPicked] = useState<Set<number>>(new Set())
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
 
   useEffect(() => {
     window.workbench.invoke('import:scan').then(
@@ -33,6 +58,32 @@ export function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone:
       (err) => setError(cleanIpcError(err))
     )
   }, [])
+
+  const loadFile = async (): Promise<void> => {
+    if (!items) return
+    setBusy(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const found = await window.workbench.invoke('import:file')
+      if (found) {
+        const same = (a: ImportCandidate, b: ImportCandidate): boolean => a.source === b.source && a.name === b.name && a.folder === b.folder && endpoint(a) === endpoint(b)
+        const fresh = found.filter((c) => !items.some((o) => same(o, c)))
+        const taken = new Set(items.map(endpoint))
+        const next = new Set(picked)
+        fresh.forEach((c, i) => {
+          if (!c.exists && !taken.has(endpoint(c))) next.add(items.length + i)
+          taken.add(endpoint(c))
+        })
+        setItems([...items, ...fresh])
+        setPicked(next)
+        setNotice(fresh.length ? `Dal file: ${fresh.length === 1 ? '1 sessione aggiunta' : `${fresh.length} sessioni aggiunte`} all'elenco.` : 'Nel file non ci sono sessioni SSH che non siano già in elenco.')
+      }
+    } catch (err) {
+      setError(cleanIpcError(err))
+    }
+    setBusy(false)
+  }
 
   const toggle = (i: number): void =>
     setPicked((s) => {
@@ -87,6 +138,27 @@ export function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone:
               ))}
             </div>
           ))}
+        {items && (
+          <div className="import-help">
+            <b>Sessioni su un altro PC, o non trovate?</b>
+            <span className="dim small">Esportale in un file e caricalo qui: bastano pochi clic.</span>
+            {EXPORT_HELP.map((h) => (
+              <details key={h.source} open={!items.some((c) => c.source === h.source)}>
+                <summary>Come esportare da {h.program}</summary>
+                <ol>
+                  {h.steps.map((s) => (
+                    <li key={s}>{s}</li>
+                  ))}
+                </ol>
+                <span className="dim small">{h.note}</span>
+              </details>
+            ))}
+            <button type="button" disabled={busy} onClick={() => void loadFile()}>
+              Carica il file esportato…
+            </button>
+            {notice && <span className="small">{notice}</span>}
+          </div>
+        )}
         {error && <div className="error">{error}</div>}
         <p className="dim small">Le password non vengono importate: si inseriscono alla prima connessione o modificando la sessione.</p>
         <div className="actions">

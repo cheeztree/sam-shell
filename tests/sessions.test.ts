@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Vault, VaultLockedError, type KeyProtector } from '../src/main/storage/Vault'
 import { SessionLibrary, normalizeFolder } from '../src/main/sessions/SessionLibrary'
-import { parseMobaIni, parsePuttyReg, parseSshConfig, parseWinScpIni, parseWinScpReg, type SshConfigEnv } from '../src/main/sessions/importers'
+import { parseExportedSessions, parseMobaIni, parsePuttyReg, parseSshConfig, parseWinScpIni, parseWinScpReg, type SshConfigEnv } from '../src/main/sessions/importers'
 import type { SavedSessionInput } from '../src/shared/ipc'
 
 const FAST = { N: 1024, r: 8, p: 1 }
@@ -351,5 +351,14 @@ describe('importers', () => {
       { source: 'mobaxterm', name: 'DB', folder: '', host: '10.0.0.9', port: 22, username: 'root', auth: { type: 'password' } },
       { source: 'mobaxterm', name: 'web', folder: 'Clienti/Rossi', host: 'web.example.com', port: 22, username: '', auth: { type: 'key', privateKeyPath: 'C:\\Users\\me\\.ssh\\web.ppk' } }
     ])
+  })
+
+  it('recognizes a file exported by MobaXterm or WinSCP', () => {
+    const env = { home: 'C:\\Users\\me', drive: 'C:' }
+    const moba = '[Bookmarks]\r\nSubRep=\r\nweb=#109#0%web.example.com%22%root%%-1\r\n'
+    const winscp = '[Configuration\\Interface]\r\n[Sessions\\db]\r\nHostName=db.example.com\r\nPassword=A35C\r\n'
+    expect(parseExportedSessions(moba, env).map((c) => [c.source, c.host])).toEqual([['mobaxterm', 'web.example.com']])
+    expect(parseExportedSessions(winscp, env).map((c) => [c.source, c.host, c.auth.type])).toEqual([['winscp', 'db.example.com', 'password']])
+    expect(() => parseExportedSessions('ciao', env)).toThrow('non è')
   })
 })

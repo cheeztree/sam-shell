@@ -380,6 +380,20 @@ export function parseMobaIni(text: string, env: MobaEnv): Candidate[] {
   return out
 }
 
+/** A file exported by the user: MobaXterm's .mxtsessions (or MobaXterm.ini), or a WinSCP.ini. */
+export function parseExportedSessions(text: string, env: MobaEnv): Candidate[] {
+  if (/^\[Bookmarks(_\d+)?\]/m.test(text)) return parseMobaIni(text, env)
+  if (/^\[(Sessions\\|Configuration)/m.test(text)) return parseWinScpIni(text)
+  throw new Error('Il file non è un\'esportazione di MobaXterm (.mxtsessions) né di WinSCP (.ini)')
+}
+
+export async function readExportedSessions(path: string): Promise<Candidate[]> {
+  if ((await fs.stat(path)).size > 20 * 1024 * 1024) throw new Error('File troppo grande per essere un file di sessioni')
+  const text = await readIni(path)
+  if (text === null) throw new Error('Non riesco a leggere il file')
+  return parseExportedSessions(text, { home: homedir(), drive: /^[a-z]:/i.exec(path)?.[0] ?? 'C:' })
+}
+
 export async function scanMobaXterm(): Promise<Candidate[]> {
   // The registry remembers the ini in use, also for the portable edition.
   const last = /LastIniPath\s+REG_SZ\s+(.+)/.exec(await regQuery([MOBA_KEY, '/v', 'LastIniPath']))?.[1].trim()

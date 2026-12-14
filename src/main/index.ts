@@ -24,7 +24,7 @@ import { RemoteFs } from './fs/RemoteFs'
 import { localPath } from './fs/paths'
 import { Vault } from './storage/Vault'
 import { SessionLibrary } from './sessions/SessionLibrary'
-import { scanMobaXterm, scanPutty, scanSshConfig, scanWinScp } from './sessions/importers'
+import { readExportedSessions, scanMobaXterm, scanPutty, scanSshConfig, scanWinScp } from './sessions/importers'
 import { EditorService } from './editor/EditorService'
 import { MacroStore } from './sessions/MacroStore'
 import { TunnelService } from './tunnels/TunnelService'
@@ -407,6 +407,16 @@ handle('saved:connect', async (id, tmuxName) => {
 handle('import:scan', async () => {
   const found = await Promise.all([scanSshConfig(), scanPutty(), scanWinScp(), scanMobaXterm()])
   return library.markExisting(found.flat())
+})
+handle('import:file', async () => {
+  const dOpts = {
+    title: 'Scegli il file esportato da MobaXterm o WinSCP',
+    properties: ['openFile' as const],
+    filters: [{ name: 'Sessioni MobaXterm / WinSCP', extensions: ['mxtsessions', 'ini'] }]
+  }
+  const res = mainWindow ? await dialog.showOpenDialog(mainWindow, dOpts) : await dialog.showOpenDialog(dOpts)
+  const path = res.canceled ? undefined : res.filePaths[0]
+  return path ? library.markExisting(await readExportedSessions(path)) : null
 })
 handle('import:apply', (items) => library.importSessions(items))
 handle('edit:open', (sessionId, remotePath) => editor.open(sessionId, remotePath))

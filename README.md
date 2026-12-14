@@ -309,6 +309,8 @@ stop watching the file.
     OpenSSH), PuTTY's SSH sessions from the registry, WinSCP's SFTP/SCP sites (registry, or `WinSCP.ini`) and
     MobaXterm's SSH/SFTP sessions (`MobaXterm.ini`). WinSCP and MobaXterm subfolders are kept. Passwords are not
     imported. Sessions already present (same user, host and port) are skipped.
+    For sessions on another PC the same window explains how to export them and loads the exported file (MobaXterm
+    `.mxtsessions`, WinSCP `.ini`).
   - "Esporta server e impostazioni" (export servers and settings): a JSON file with servers and folders and, if you want,
     tunnels, macros, bookmarks, settings and the fingerprints of already verified servers. Saved passwords are included
     only if you ask, encrypted (scrypt + AES-256-GCM) with a password chosen for that file, not with the master password.

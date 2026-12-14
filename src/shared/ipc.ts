@@ -450,6 +450,8 @@ export interface InvokeChannels {
   /** tmuxName: which tmux session to (re)attach, for sessions that use tmux. */
   'saved:connect': (id: string, tmuxName?: string) => { sessionId: SessionId; title: string; tmux?: string }
   'import:scan': () => ImportCandidate[]
+  /** Pick a file exported by MobaXterm or WinSCP and list its sessions; null if cancelled. */
+  'import:file': () => ImportCandidate[] | null
   'import:apply': (items: ImportCandidate[]) => SavedState
   /** Download a remote file, open it in the external editor and upload it at every save. */
   'edit:open': (sessionId: SessionId, remotePath: string) => EditedFile
@@ -525,7 +527,7 @@ export const INVOKE_CHANNELS = [
   'queue:add', 'queue:list', 'queue:action', 'queue:pauseAll', 'queue:clearFinished',
   'vault:status', 'vault:create', 'vault:unlock', 'vault:lock', 'vault:change', 'vault:forget', 'vault:reset',
   'saved:list', 'saved:save', 'saved:delete', 'saved:move', 'saved:duplicate', 'saved:folder', 'saved:connect',
-  'import:scan', 'import:apply',
+  'import:scan', 'import:file', 'import:apply',
   'edit:open', 'edit:openLocal', 'edit:list', 'edit:action',
   'macro:list', 'macro:save', 'macro:delete', 'macro:move',
   'tunnel:list', 'tunnel:save', 'tunnel:delete', 'tunnel:start', 'tunnel:stop', 'tunnel:autostart',
