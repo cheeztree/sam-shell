@@ -194,6 +194,19 @@ async function launchEditor(file: string): Promise<void> {
   }
   return startProcess('notepad.exe', file)
 }
+/** "Apri con…": the Windows dialog that picks the program. */
+function launchOpenWith(file: string): Promise<void> {
+  const exe = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'rundll32.exe')
+  return new Promise((resolve, reject) => {
+    // OpenAs_RunDLL takes the rest of the command line as the path: it must not be quoted, even with spaces
+    const child = spawn(exe, [`shell32.dll,OpenAs_RunDLL ${file}`], { detached: true, stdio: 'ignore', windowsVerbatimArguments: true })
+    child.once('error', (e) => reject(new Error(`Impossibile aprire la finestra "Apri con": ${e.message}`)))
+    child.once('spawn', () => {
+      child.unref()
+      resolve()
+    })
+  })
+}
 const editor = new EditorService({
   remoteFs: (id) => sessions.remoteFs(id),
   hostLabel: (id) => sessions.hostId(id),
@@ -419,8 +432,8 @@ handle('import:file', async () => {
   return path ? library.markExisting(await readExportedSessions(path)) : null
 })
 handle('import:apply', (items) => library.importSessions(items))
-handle('edit:open', (sessionId, remotePath) => editor.open(sessionId, remotePath))
-handle('edit:openLocal', (path) => launchEditor(path))
+handle('edit:open', (sessionId, remotePath, chooseApp) => editor.open(sessionId, remotePath, chooseApp ? launchOpenWith : undefined))
+handle('edit:openLocal', (path, chooseApp) => (chooseApp ? launchOpenWith(path) : launchEditor(path)))
 handle('edit:list', () => editor.list())
 handle('macro:list', () => macros.list())
 handle('macro:save', (m) => macros.save(m))

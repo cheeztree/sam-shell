@@ -237,14 +237,19 @@ export function FilePanel(props: FilePanelProps): React.JSX.Element {
     else editFile(e)
   }
 
-  /** F4 / double click on a file: external editor; remote files are uploaded back at every save. */
-  const editFile = (e: FileEntry | undefined): void => {
+  /**
+   * F4 / double click on a file: external editor; remote files are uploaded back at every save.
+   * chooseApp ("Apri con…"): same, but Windows asks which program to use.
+   */
+  const editFile = (e: FileEntry | undefined, chooseApp = false): void => {
     if (!e || e.name === '..' || isDirLike(e)) return
     setOpError(null)
     const p =
       fsRef.kind === 'remote'
-        ? window.workbench.invoke('edit:open', fsRef.sessionId, e.path).then((f) => flash(`"${f.name}" aperto nell'editor: ogni salvataggio viene caricato sul server`))
-        : window.workbench.invoke('edit:openLocal', e.path)
+        ? window.workbench.invoke('edit:open', fsRef.sessionId, e.path, chooseApp).then((f) =>
+            flash(`"${f.name}" ${chooseApp ? 'scaricato, scegli il programma' : "aperto nell'editor"}: ogni salvataggio viene caricato sul server`)
+          )
+        : window.workbench.invoke('edit:openLocal', e.path, chooseApp)
     void p.catch((err) => setOpError(errMsg(err)))
   }
 
@@ -654,6 +659,7 @@ export function FilePanel(props: FilePanelProps): React.JSX.Element {
       one && !isDirLike(one)
         ? { label: 'Modifica', shortcut: 'F4', onClick: () => editFile(one) }
         : { label: 'Apri', shortcut: 'Invio', disabled: !one, onClick: () => one && open(one) },
+      ...(one && !isDirLike(one) ? [{ label: 'Apri con…', onClick: () => editFile(one, true) } as MenuItem] : []),
       { separator: true },
       { label: 'Copia', shortcut: 'Ctrl+C', disabled: !sel.length, onClick: () => clipCopy(false, sel) },
       { label: 'Taglia', shortcut: 'Ctrl+X', disabled: !sel.length, onClick: () => clipCopy(true, sel) },

@@ -467,10 +467,10 @@ export interface InvokeChannels {
   /** Pick a file exported by MobaXterm or WinSCP and list its sessions; null if cancelled. */
   'import:file': () => ImportCandidate[] | null
   'import:apply': (items: ImportCandidate[]) => SavedState
-  /** Download a remote file, open it in the external editor and upload it at every save. */
-  'edit:open': (sessionId: SessionId, remotePath: string) => EditedFile
-  /** Open a local file in the external editor. */
-  'edit:openLocal': (path: string) => void
+  /** Download a remote file, open it in the external editor and upload it at every save. chooseApp: Windows asks which program to use. */
+  'edit:open': (sessionId: SessionId, remotePath: string, chooseApp?: boolean) => EditedFile
+  /** Open a local file in the external editor, or in a program picked in the Windows dialog (chooseApp). */
+  'edit:openLocal': (path: string, chooseApp?: boolean) => void
   'edit:list': () => EditedFile[]
   /** upload = upload now (retry); reopen = start the editor again; stop = stop following and delete the local copy. */
   'edit:action': (id: string, action: 'upload' | 'reopen' | 'stop' | 'reveal') => void

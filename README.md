@@ -269,6 +269,8 @@ stop watching the file.
   picks a fixed editor (e.g. Notepad++, VS Code), saved in `settings.json`.
 - **Session closed**: files stop being watched, but the local copy stays until you remove it, so unsaved uploads are not
   lost. Copies left by previous runs are deleted after 7 days.
+- **Apri con…** (open with) in a file's context menu shows the Windows dialog to pick another program for that opening.
+  Saves of remote files are uploaded in the same way.
 - Local files simply open in the editor.
 
 ## Clipboard (Ctrl+C / Ctrl+X / Ctrl+V)

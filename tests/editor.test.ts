@@ -182,6 +182,19 @@ describe('EditorService', () => {
     expect(launched).toEqual([a.localPath, a.localPath])
   })
 
+  it('"Apri con…" uses its own launcher and still uploads the saves', async () => {
+    writeFileSync(remote('/home/tester/with.log'), 'x')
+    const chosen: string[] = []
+    const pick = async (p: string): Promise<void> => void chosen.push(p)
+    const f = await svc.open('s1', '/home/tester/with.log', pick)
+    await svc.open('s1', '/home/tester/with.log', pick) // unchanged copy opened again
+    expect(chosen).toEqual([f.localPath, f.localPath])
+    expect(launched).toEqual([])
+    writeFileSync(f.localPath, 'edited')
+    await until(() => current(f.id).uploads === 1)
+    expect(readFileSync(remote('/home/tester/with.log'), 'utf8')).toBe('edited')
+  })
+
   it('refuses folders and missing files without leaving entries', async () => {
     await expect(svc.open('s1', '/home/tester')).rejects.toThrow(/cartella/)
     await expect(svc.open('s1', '/home/tester/nope.txt')).rejects.toThrow()

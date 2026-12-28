@@ -61,13 +61,14 @@ export class EditorService {
     return [...this.entries.values()].map((e) => ({ ...e.file }))
   }
 
-  async open(sessionId: SessionId, remotePath: string): Promise<EditedFile> {
+  /** `launch` replaces the default editor for this opening ("Apri con…"). */
+  async open(sessionId: SessionId, remotePath: string, launch = this.deps.launch): Promise<EditedFile> {
     const existing = [...this.entries.values()].find(
       (e) => e.file.sessionId === sessionId && e.file.remotePath === remotePath && e.file.state !== 'closed'
     )
     // Same file again with changes not uploaded yet: back to that copy, nothing is fetched over it.
     if (existing && !(await this.untouched(existing))) {
-      await this.deps.launch(existing.file.localPath)
+      await launch(existing.file.localPath)
       return { ...existing.file }
     }
     // Otherwise always the server's file as it is right now (a log keeps growing, and the size and date
@@ -78,13 +79,13 @@ export class EditorService {
         // nothing new: the copy the editor already shows
         existing.remote = fresh.remote
         await this.drop(fresh)
-        await this.deps.launch(existing.file.localPath)
+        await launch(existing.file.localPath)
         return { ...existing.file }
       }
       // Changed: the new copy lives in a new folder. Rewriting the old one is not enough: an editor that
       // already shows it (Notepad++) just switches back to the old text, and Notepad never reloads.
       if (existing) this.retire(existing)
-      await this.deps.launch(fresh.file.localPath)
+      await launch(fresh.file.localPath)
     } catch (err) {
       await this.drop(fresh)
       throw err
