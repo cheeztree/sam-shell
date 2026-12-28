@@ -29,4 +29,12 @@ describe('file panel columns', () => {
     expect(l.columns).toEqual(['name', 'size'])
     expect(l.dockColumns).toEqual(DEFAULT_SETTINGS.layout.dockColumns)
   })
+
+  it('keeps the saved sort order of each panel and drops invalid ones', () => {
+    const dock = { col: 'mtime', dir: -1 } as const
+    const l = load({ sort: { dock, local: { col: 'bogus', dir: 1 }, remote: { col: 'size', dir: 5 } } as never })
+    expect(l.sort).toEqual({ ...DEFAULT_SETTINGS.layout.sort, dock })
+    expect(load({ sort: null as never }).sort).toEqual(DEFAULT_SETTINGS.layout.sort)
+    expect(load({}).sort).toEqual(DEFAULT_SETTINGS.layout.sort)
+  })
 })

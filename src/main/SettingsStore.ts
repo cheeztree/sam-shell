@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, type ColumnId, type LayoutSettings, type Settings } from '@shared/ipc'
+import { DEFAULT_SETTINGS, type ColumnId, type LayoutSettings, type Settings, type SortOrder } from '@shared/ipc'
 import { readJson, writeJsonAtomic } from './storage/jsonFile'
 
 const COLUMN_IDS: ColumnId[] = ['name', 'size', 'type', 'mtime', 'perms', 'owner', 'group']
@@ -10,6 +10,11 @@ function cleanColumns(v: unknown, fallback: ColumnId[]): ColumnId[] {
   return cols.includes('name') ? cols : ['name', ...cols]
 }
 
+function cleanSort(v: unknown, fallback: SortOrder): SortOrder {
+  const s = v as Partial<SortOrder> | null | undefined
+  return s && COLUMN_IDS.includes(s.col as ColumnId) && (s.dir === 1 || s.dir === -1) ? { col: s.col as ColumnId, dir: s.dir } : fallback
+}
+
 export function migrateLayout(layout: LayoutSettings, raw: Partial<LayoutSettings> | undefined): LayoutSettings {
   let columns = cleanColumns(layout.columns, DEFAULT_SETTINGS.layout.columns)
   // Before 0.1.5 "owner" showed "user:group" in one column; it now shows the user, next to its own group column.
@@ -17,7 +22,17 @@ export function migrateLayout(layout: LayoutSettings, raw: Partial<LayoutSetting
     const i = columns.indexOf('owner')
     columns = [...columns.slice(0, i + 1), 'group', ...columns.slice(i + 1)]
   }
-  return { ...layout, columns, dockColumns: cleanColumns(layout.dockColumns, DEFAULT_SETTINGS.layout.dockColumns) }
+  const def = DEFAULT_SETTINGS.layout
+  return {
+    ...layout,
+    columns,
+    dockColumns: cleanColumns(layout.dockColumns, def.dockColumns),
+    sort: {
+      local: cleanSort(layout.sort?.local, def.sort.local),
+      remote: cleanSort(layout.sort?.remote, def.sort.remote),
+      dock: cleanSort(layout.sort?.dock, def.sort.dock)
+    }
+  }
 }
 
 /** settings.json in the portable data folder; unknown/missing keys fall back to defaults. */

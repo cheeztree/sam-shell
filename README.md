@@ -160,6 +160,9 @@ before the server has echoed a key, so password prompts are never shown. Turn it
 Drag the SFTP panel next to the terminal by its title bar: drop zones appear on the left, on the right and at the
 bottom; release on the one you want (Esc cancels). The position is saved; the panel's **⋯** menu can also hide it.
 
+Click a column header to sort by it, click it again to reverse the order. The SFTP panel and the local and remote panes
+of the file manager each remember their own order, for every folder and server, also after a restart.
+
 The same way you can move the **sidebar** (sessions / macros / tunnels), by dragging the ⠿ handle next to the tabs to
 the left or right edge of the window, and the **transfer queue**, by dragging its title bar to the top (under the tabs)
 or the bottom. Positions and sizes are saved.

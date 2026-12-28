@@ -146,6 +146,8 @@ export interface LayoutSettings {
   columns: ColumnId[]
   /** Columns of the SFTP panel next to the terminal, in order. */
   dockColumns: ColumnId[]
+  /** Sort order of each file panel. */
+  sort: Record<SortPanel, SortOrder>
   /** Saved-sessions sidebar. */
   sidebarVisible: boolean
   sidebarWidth: number
@@ -167,6 +169,15 @@ export interface LayoutSettings {
 }
 
 export type ColumnId = 'name' | 'size' | 'type' | 'mtime' | 'perms' | 'owner' | 'group'
+
+/** File panels with their own sort order: the two of the Files view and the SFTP panel next to the terminal. */
+export type SortPanel = 'local' | 'remote' | 'dock'
+
+export interface SortOrder {
+  col: ColumnId
+  /** 1 = ascending, -1 = descending. */
+  dir: 1 | -1
+}
 
 export interface Bookmark {
   label: string
@@ -217,6 +228,7 @@ export const DEFAULT_SETTINGS: Settings = {
     showHidden: false,
     columns: ['name', 'size', 'mtime', 'perms'],
     dockColumns: ['name', 'size', 'mtime'],
+    sort: { local: { col: 'name', dir: 1 }, remote: { col: 'name', dir: 1 }, dock: { col: 'name', dir: 1 } },
     sidebarVisible: true,
     sidebarWidth: 250,
     sidebarSide: 'left',

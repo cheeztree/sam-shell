@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { DEFAULT_SETTINGS, type ColumnId, type FileEntry, type FsRef } from '@shared/ipc'
+import { DEFAULT_SETTINGS, type ColumnId, type FileEntry, type FsRef, type SortPanel } from '@shared/ipc'
 import { invalidate, useDirectory } from '../../state/dirCache'
 import { updateLayout, updateSettings, useSettings } from '../../state/settings'
 import { crumbs, joinPath, parentPath, sepOf, validName } from '../../lib/paths'
@@ -43,7 +43,6 @@ window.workbench.on('drag:ended', () => {
 const sameRef = (a: FsRef, b: FsRef): boolean =>
   a.kind === b.kind && (a.kind === 'local' || (b.kind === 'remote' && a.sessionId === b.sessionId))
 
-type SortDir = 1 | -1
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 
 function compare(col: ColumnId, a: FileEntry, b: FileEntry): number {
@@ -107,6 +106,12 @@ export function FilePanel(props: FilePanelProps): React.JSX.Element {
   const { showHidden } = settings.layout
   const columns = settings.layout[columnsKey]
   const setColumns = (cols: ColumnId[]): void => updateLayout({ [columnsKey]: cols })
+  const sortKey: SortPanel = columnsKey === 'dockColumns' ? 'dock' : fsRef.kind
+  const savedSort = settings.layout.sort[sortKey]
+  // sorted by a column that is now hidden: go by name, or nothing would show why the list is in that order
+  const sort = columns.includes(savedSort.col) ? savedSort : DEFAULT_SETTINGS.layout.sort[sortKey]
+  const sortBy = (col: ColumnId): void =>
+    updateLayout({ sort: { ...settings.layout.sort, [sortKey]: { col, dir: sort.col === col && sort.dir === 1 ? -1 : 1 } } })
   /** Column chooser open at this point (drawn from the current columns, so it stays right while open). */
   const [colMenu, setColMenu] = useState<{ x: number; y: number } | null>(null)
   const [dragCol, setDragCol] = useState<ColumnId | null>(null)
@@ -116,7 +121,6 @@ export function FilePanel(props: FilePanelProps): React.JSX.Element {
   const [forward, setForward] = useState<string[]>([])
   const { listing, error, loading, refresh } = useDirectory(fsRef, path)
 
-  const [sort, setSort] = useState<{ col: ColumnId; dir: SortDir }>({ col: 'name', dir: 1 })
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [focusName, setFocusName] = useState<string | null>(null)
   const [anchorName, setAnchorName] = useState<string | null>(null)
@@ -834,7 +838,7 @@ export function FilePanel(props: FilePanelProps): React.JSX.Element {
               dropColumn(c)
               setDragCol(null)
             }}
-            onClick={() => setSort((s) => ({ col: c, dir: s.col === c ? ((-s.dir) as SortDir) : 1 }))}
+            onClick={() => sortBy(c)}
           >
             {COLUMNS[c].label}
             {sort.col === c ? (sort.dir === 1 ? ' ▲' : ' ▼') : ''}
