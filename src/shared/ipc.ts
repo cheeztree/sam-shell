@@ -412,6 +412,7 @@ export interface InvokeChannels {
   'fs:home': (ref: FsRef) => string
   'fs:stat': (ref: FsRef, path: string) => FileEntry
   'fs:mkdir': (ref: FsRef, path: string) => void
+  'fs:createFile': (ref: FsRef, path: string) => void
   'fs:rename': (ref: FsRef, from: string, to: string) => void
   'fs:delete': (ref: FsRef, paths: string[]) => void
   'fs:chmod': (ref: FsRef, paths: string[], mode: number, recursive: boolean) => void
@@ -535,7 +536,7 @@ export interface EventChannels {
 
 export const INVOKE_CHANNELS = [
   'ssh:connect', 'ssh:disconnect', 'term:open', 'prompt:respond', 'app:info', 'dialog:openFile',
-  'fs:list', 'fs:home', 'fs:stat', 'fs:mkdir', 'fs:rename', 'fs:delete', 'fs:chmod', 'fs:complete',
+  'fs:list', 'fs:home', 'fs:stat', 'fs:mkdir', 'fs:createFile', 'fs:rename', 'fs:delete', 'fs:chmod', 'fs:complete',
   'settings:get', 'settings:set', 'ssh:hostId',
   'clip:copy', 'clip:paste', 'clip:prepareExplorer', 'clip:status', 'clip:writeText', 'clip:readText', 'clip:virtualSelfTest', 'backup:export', 'backup:open', 'backup:import', 'drag:canRemote',
   'queue:add', 'queue:list', 'queue:action', 'queue:pauseAll', 'queue:clearFinished',

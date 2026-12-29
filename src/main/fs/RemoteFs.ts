@@ -120,6 +120,12 @@ export class RemoteFs implements FileSystem {
     await p<void>((cb) => s.mkdir(path, cb))
   }
 
+  async createFile(path: string): Promise<void> {
+    const s = await this.sftp()
+    const handle = await p<Buffer>((cb) => s.open(path, 'wx', cb))
+    await p<void>((cb) => s.close(handle, cb))
+  }
+
   async rename(from: string, to: string): Promise<void> {
     const s = await this.sftp()
     await p<void>((cb) => s.rename(from, to, cb))

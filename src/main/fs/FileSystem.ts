@@ -8,6 +8,8 @@ export interface FileSystem {
   list(path: string): Promise<DirListing>
   stat(path: string): Promise<FileEntry>
   mkdir(path: string): Promise<void>
+  /** Creates an empty file; fails if the path exists. */
+  createFile(path: string): Promise<void>
   rename(from: string, to: string): Promise<void>
   /** Deletes files and folders (recursively). Refuses roots. */
   delete(paths: string[]): Promise<void>

@@ -94,6 +94,7 @@ type Dialog =
   | { kind: 'delete'; entries: FileEntry[] }
   | { kind: 'transfer'; entries: FileEntry[]; move: boolean }
   | { kind: 'mkdir' }
+  | { kind: 'newfile' }
   | { kind: 'props'; entries: FileEntry[] }
   | { kind: 'search' }
   | null
@@ -390,7 +391,8 @@ export function FilePanel(props: FilePanelProps): React.JSX.Element {
     else if (k === 'F2') {
       const r = rows[focusIndex]
       if (r && r.name !== '..') setRenaming(r.name)
-    } else if (k === 'F4' && !ctrl && !e.altKey) editFile(rows[focusIndex])
+    } else if (k === 'F4' && e.shiftKey && !ctrl && !e.altKey) setDialog({ kind: 'newfile' })
+    else if (k === 'F4' && !ctrl && !e.altKey) editFile(rows[focusIndex])
     else if (k === 'F7') setDialog({ kind: 'mkdir' })
     else if (k === 'F8' || k === 'Delete') {
       const sel = selectedEntries()
@@ -681,6 +683,7 @@ export function FilePanel(props: FilePanelProps): React.JSX.Element {
       { label: 'Rinomina', shortcut: 'F2', disabled: !one, onClick: () => one && setRenaming(one.name) },
       { label: 'Elimina', shortcut: 'F8', disabled: !sel.length, onClick: () => setDialog({ kind: 'delete', entries: sel }) },
       { label: 'Nuova cartella', shortcut: 'F7', onClick: () => setDialog({ kind: 'mkdir' }) },
+      { label: 'Nuovo file', shortcut: 'Shift+F4', onClick: () => setDialog({ kind: 'newfile' }) },
       { separator: true },
       { label: 'Aggiorna', shortcut: 'Ctrl+R', onClick: refresh },
       { label: 'Cerca file…', shortcut: 'Ctrl+F', onClick: () => setDialog({ kind: 'search' }) },
@@ -990,6 +993,19 @@ export function FilePanel(props: FilePanelProps): React.JSX.Element {
           onSubmit={(name) => {
             setDialog(null)
             void run(() => window.workbench.invoke('fs:mkdir', fsRef, joinPath(sep, shownPath, name))).then((ok) => ok && setFocusName(name))
+          }}
+        />
+      )}
+      {dialog?.kind === 'newfile' && (
+        <TextPromptDialog
+          title="Nuovo file"
+          label="Nome"
+          initial="Nuovo file.txt"
+          validate={(v) => validName(sep, v) ?? (rows.some((r) => r.name === v.trim()) ? 'Esiste già un elemento con questo nome' : null)}
+          onCancel={() => setDialog(null)}
+          onSubmit={(name) => {
+            setDialog(null)
+            void run(() => window.workbench.invoke('fs:createFile', fsRef, joinPath(sep, shownPath, name))).then((ok) => ok && setFocusName(name))
           }}
         />
       )}

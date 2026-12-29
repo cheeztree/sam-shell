@@ -83,6 +83,10 @@ export class LocalFs implements FileSystem {
     await fs.mkdir(path)
   }
 
+  async createFile(path: string): Promise<void> {
+    await fs.writeFile(path, '', { flag: 'wx' })
+  }
+
   async rename(from: string, to: string): Promise<void> {
     // fs.rename silently replaces files on Windows; a rename must never overwrite.
     if (from.toLowerCase() !== to.toLowerCase() && (await fs.lstat(to).then(() => true, () => false))) {

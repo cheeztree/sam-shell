@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync, existsSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -83,6 +83,16 @@ describe('RemoteFs', () => {
     expect(existsSync(join(root, 'home', 'tester', 'progetti àè', 'rinominata ✓'))).toBe(false)
   })
 
+  it('creates an empty file, never overwriting an existing one', async () => {
+    const file = join(root, 'home', 'tester', 'nuovo è.txt')
+    await rfs.createFile('/home/tester/nuovo è.txt')
+    expect(readFileSync(file, 'utf8')).toBe('')
+    writeFileSync(file, 'x')
+    await expect(rfs.createFile('/home/tester/nuovo è.txt')).rejects.toThrow()
+    expect(readFileSync(file, 'utf8')).toBe('x')
+    rmSync(file)
+  })
+
   it('rename refuses to overwrite an existing file', async () => {
     writeFileSync(join(root, 'home', 'tester', 'a.txt'), 'a')
     writeFileSync(join(root, 'home', 'tester', 'b.txt'), 'b')
@@ -119,6 +129,16 @@ describe('LocalFs', () => {
     await expect(lfs.rename(join(dir, 'file è.txt'), join(dir, 'altro.txt'))).rejects.toThrow(/already exists/)
     await lfs.delete([join(dir, 'cartella con spazi')])
     expect(existsSync(join(dir, 'cartella con spazi'))).toBe(false)
+    rmSync(dir, { recursive: true, force: true })
+  })
+  it('creates an empty file, never overwriting an existing one', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sshwb-local-'))
+    const file = join(dir, 'nuovo.txt')
+    await lfs.createFile(file)
+    expect(readFileSync(file, 'utf8')).toBe('')
+    writeFileSync(file, 'x')
+    await expect(lfs.createFile(file)).rejects.toThrow(/EEXIST/)
+    expect(readFileSync(file, 'utf8')).toBe('x')
     rmSync(dir, { recursive: true, force: true })
   })
   it('lists drives at the virtual root', async () => {

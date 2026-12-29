@@ -99,6 +99,7 @@ shell `cd <folder>` updates the SFTP panel via OSC 7; `~/cinquantamila` holds 50
 | F5 / F6 | Commander: copy / move the selection to the other pane's folder (destination is confirmed). Elsewhere F5 refreshes |
 | F4, Enter or double click on a file | Edit in the external editor (see below) |
 | Tab | Commander: switch pane |
+| Shift+F4 | New empty file |
 | F2, F7, F8 or Del | Rename, new folder, delete (never recursive on `/`) |
 | Ctrl+C / Ctrl+X / Ctrl+V | File clipboard (see below) |
 | Ctrl+R | Refresh |
